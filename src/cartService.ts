@@ -1,11 +1,26 @@
 import { getOrCreateSessionId } from "./session";
 import { API_URL } from "./config";
 
+export interface ConfirmedOrder {
+  id: string;
+  status: string;
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  items: Array<{
+    id: string;
+    quantity: number;
+    menuItem: { name: string; type: "pizza" | "bebida" | "sobremesa" };
+  }>;
+}
+
 export interface Cart {
   id: string;
   subtotal: number;
   deliveryFee: number;
   total: number;
+  /** Último pedido já enviado ao forno pelo chat ou carrinho (ou null). */
+  lastConfirmed?: ConfirmedOrder | null;
   items: Array<{
     id: string;
     quantity: number;

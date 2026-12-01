@@ -11,7 +11,7 @@ const RESPONSE_TIMEOUT_MS = 30_000;
 
 const sessionId = getOrCreateSessionId();
 
-export function useChatSocket(serverUrl: string) {
+export function useChatSocket(serverUrl: string, onCartUpdated?: () => void) {
   const [socket] = useState(() =>
     io(serverUrl, {
       auth: { sessionId },
@@ -83,13 +83,18 @@ export function useChatSocket(serverUrl: string) {
     socket.on("connect_error", handleConnectError);
     socket.on("history", handleHistory);
 
+    // Mudanças no carrinho (pelo chat ou REST) disparam recarregamento na tela.
+    const handleCartUpdated = () => onCartUpdated?.();
+    socket.on("cart:updated", handleCartUpdated);
+
     return () => {
       socket.off("connect", handleConnect);
       socket.off("disconnect", handleDisconnect);
       socket.off("connect_error", handleConnectError);
       socket.off("history", handleHistory);
+      socket.off("cart:updated", handleCartUpdated);
     };
-  }, [socket]);
+  }, [socket, onCartUpdated]);
 
   const sendMessage = (messageText: string, isRetry = false) => {
     if (isLoading || !messageText.trim()) return;
@@ -125,7 +130,14 @@ export function useChatSocket(serverUrl: string) {
           content: messageText,
           sessionId,
         },
-        (err: Error | null, response?: string) => {
+        (
+          timeoutErr: Error | null,
+          serverErr: Error | null,
+          response?: string
+        ) => {
+          // Com socket.timeout(), o 1º argumento é o erro de timeout e os
+          // seguintes são os do ACK do servidor: (serverErr, response).
+          const err = timeoutErr ?? serverErr;
           // Ignora callbacks tardios caso o chat tenha sido resetado
           if (activeMessageIdRef.current !== currentMessageId) return;
 

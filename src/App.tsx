@@ -40,6 +40,9 @@ export default function App() {
   const addingItemIdsRef = useRef(new Set<number>());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Ref estável: o socket chama a versão mais recente de recarregar o carrinho.
+  const reloadCartRef = useRef<() => void>(() => {});
+
   const {
     messages,
     isLoading,
@@ -48,7 +51,7 @@ export default function App() {
     retryMessage,
     sendMessage,
     resetChat,
-  } = useChatSocket(API_URL);
+  } = useChatSocket(API_URL, () => reloadCartRef.current());
 
   const cartItemCount = useMemo(
     () => cart?.items.reduce((count, item) => count + item.quantity, 0) ?? 0,
@@ -147,6 +150,17 @@ export default function App() {
     } finally {
       setLoadingCart(false);
     }
+  };
+
+  // Atualiza a referência usada pelo socket (`cart:updated`) sem recarregar a tela
+  // com spinner: só atualiza os dados.
+  reloadCartRef.current = () => {
+    fetchCart()
+      .then((current) => {
+        setCart(current);
+        setCartError(null);
+      })
+      .catch(() => undefined);
   };
 
   const handleRemoveFromCart = async (orderItemId: string) => {
@@ -283,15 +297,37 @@ export default function App() {
                 </p>
               )
             ) : cart.items.length === 0 ? (
-              <div className="rounded-2xl border border-amber-200/80 bg-white p-6 text-center shadow-sm">
-                <p className="text-stone-700">Seu carrinho está vazio.</p>
-                <button
-                  type="button"
-                  onClick={() => setView("menu")}
-                  className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
-                >
-                  Explorar cardápio
-                </button>
+              <div className="space-y-4">
+                {cart.lastConfirmed && (
+                  <section
+                    aria-label="Pedido confirmado"
+                    className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"
+                  >
+                    <h2 className="text-sm font-semibold text-emerald-800">
+                      Pedido confirmado
+                    </h2>
+                    <ul className="mt-2 space-y-1 text-sm text-stone-700">
+                      {cart.lastConfirmed.items.map((item) => (
+                        <li key={item.id}>
+                          {item.quantity}x {item.menuItem.name}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-right font-semibold text-emerald-900">
+                      {formatPrice(cart.lastConfirmed.total)}
+                    </p>
+                  </section>
+                )}
+                <div className="rounded-2xl border border-amber-200/80 bg-white p-6 text-center shadow-sm">
+                  <p className="text-stone-700">Seu carrinho está vazio.</p>
+                  <button
+                    type="button"
+                    onClick={() => setView("menu")}
+                    className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                  >
+                    Explorar cardápio
+                  </button>
+                </div>
               </div>
             ) : (
               <>
